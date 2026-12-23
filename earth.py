@@ -95,6 +95,14 @@ def rivers():
 
 
 # ---------------------------------------------------------------- burnt area
+OWID = {}
+
+
+def weeks_of(d, p, year, week):
+    t = d[(d.place == p) & (d.w <= 52)].pivot_table(index="w", columns="y", values="ha", aggfunc="sum").reindex(range(1, 53))
+    return None if t.empty or year not in t else {int(y): [None if pd.isna(v) or (y == year and i > week) else int(v) for i, v in t[y].items()] for y in t}
+
+
 def burnt():
     d = pd.read_csv(io.BytesIO(get("https://ourworldindata.org/grapher/weekly-area-burnt-by-wildfires.csv", timeout=200)))
     d.columns = ["place", "code", "week", "ha"]
@@ -103,10 +111,9 @@ def burnt():
     year, week = int(newest.y), int(newest.w)
     out = []
     for p in PLACES:
-        t = d[(d.place == p) & (d.w <= 52)].pivot_table(index="w", columns="y", values="ha", aggfunc="sum").reindex(range(1, 53))
-        if t.empty or year not in t:
-            continue
-        out.append({"name": p.replace(" (27)", "").replace("Europe (excl. Russia)", "Europe without Russia"), "weeks": {int(y): [None if pd.isna(v) or (y == year and i > week) else int(v) for i, v in t[y].items()] for y in t}})
+        w = weeks_of(d, p, year, week)
+        if w: out.append({"name": p.replace(" (27)", "").replace("Europe (excl. Russia)", "Europe without Russia"), "weeks": w})
+    OWID.update(d=d, year=year, week=week)
     print("[fire]", len(out), "places, to week", week, "of", year)
     return {"year": year, "week": week, "to": str(dt.date.fromisocalendar(year, week, 7)), "list": out}
 
@@ -168,15 +175,26 @@ def report(f, burnt):
                 line.append((p, now, (now / mean - 1) * 100, rank, len(c) + 1))
         if line:
             p = line[0]; txt = f"So far {y} counts {p[1] / 1e6:.0f} million burnt hectares in the whole world, {abs(p[2]):.0f}% {'less' if p[2] < 0 else 'more'} than the mean since 2012" + (", the least of all those years" if p[3] == p[4] else ", the most of all those years" if p[3] == 1 else "") + "."
-            for p in line[1:]: txt += f" {p[0]}: {p[1] / 1e6:.1f} million, {abs(p[2]):.0f}% {'less' if p[2] < 0 else 'more'}."
+            for p in line[1:]: txt += f" {p[0]}: {p[1] / 1e6:.1f} million, " + ("about the mean." if abs(p[2]) < 3 else f"{abs(p[2]):.0f}% {'less' if p[2] < 0 else 'more'}.")
             parts.append(["This year", txt])
+    # what the page draws: every day of the week, the countries of the day, and for the twelve countries with the most fires the story behind a click
+    whole = [x for x in days if x <= day]; per = f[f.acq_date.isin(whole)]; other = {"United States of America": "United States", "Democratic Republic of the Congo": "Democratic Republic of Congo", "United Republic of Tanzania": "Tanzania", "Republic of the Congo": "Congo", "Ivory Coast": "Cote d'Ivoire", "Côte d'Ivoire": "Cote d'Ivoire", "People's Republic of China": "China", "Republic of Serbia": "Serbia", "Czech Republic": "Czechia", "Dem. Rep. Congo": "Democratic Republic of Congo", "Central African Rep.": "Central African Republic", "S. Sudan": "South Sudan"}
+    rings = {}
+    for z in json.loads((HERE / "countries.json").read_text()): rings.setdefault(z["n"], []).extend(z["g"])
+    places = []
+    for c, v in f[f.country != ""].country.value_counts().head(12).items():
+        g = f[f.country == c]; s_ = g.sort_values("frp").iloc[-1]; m_ = g if len(g) <= 1500 else g.sort_values("frp").iloc[::-1].iloc[:1500]
+        places.append({"name": the(c), "n": int(v), "days": [int((g.acq_date == x).sum()) for x in whole], "heat": int(q[q.country == c].frp.sum()), "strong": [int(s_.frp), round(float(s_.latitude), 1), round(float(s_.longitude), 1), s_.acq_date],
+                       "xy": [z for a_, b_, d_ in zip(m_.longitude, m_.latitude, m_.acq_date) for z in (round(float(a_), 2), round(float(b_), 2), days.index(d_))], "line": [[round(u, 1) for p_ in ring for u in p_] for ring in rings.get(c, [])], "weeks": weeks_of(OWID["d"], other.get(c, c), OWID["year"], OWID["week"]) if OWID else None})
+    draw = {"dates": whole, "all": [int((per.acq_date == x).sum()) for x in whole], "north": [int(((per.acq_date == x) & (per.latitude > 50)).sum()) for x in whole], "arctic": [int(((per.acq_date == x) & (per.latitude > 66.56)).sum()) for x in whole], "top": [[the(c), int(v), round(float(last.get(c, 0)))] for c, v in q[q.country != ""].country.value_counts().head(8).items()], "places": places, "every": days}
     title = f"Fire report, {d.day} {d:%B %Y}"
     text = f"[b]{title}[/b]\n\n" + "\n\n".join(f"[b]{h}[/b]\n{x}" for h, x in parts) + "\n\n[i]Hot spots: NASA FIRMS (MODIS). One large fire gives many hot spots, clouds hide some. Burnt area: GWIS.[/i]\n[url=https://freegrasss.github.io/asif-charts-demo/drought.html#fires]Maps and tables on ASIF Charts[/url]"
     print("[report]", text)
-    return {"day": day, "title": title, "parts": parts, "text": text, "week": [[the(c), int(v)] for c, v in f[f.country != ""].country.value_counts().head(12).items()]}
+    return {"day": day, "title": title, "parts": parts, "text": text, "draw": draw, "week": [[the(c), int(v)] for c, v in f[f.country != ""].country.value_counts().head(12).items()]}
 
 
-def fires(burnt=None):
+def fires(burnt=None, past=None):
+    past = dict(past or {})
     f = pd.read_csv(io.BytesIO(get("https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_Global_7d.csv")))
     f = f[f.confidence >= 50]
     if len(f) < 1000:
@@ -208,7 +226,11 @@ def fires(burnt=None):
         said = report(f, burnt)
     except Exception as e:
         print(f"::warning::fire report: {e}"); said = None
-    return {"report": said, "when": when, "to": str(b.date()), "all": int(len(f)), "north": int((f.latitude > 50).sum()), "arctic": int((f.latitude > 66.56).sum())}
+    if said:
+        g = said["draw"]
+        for x, a_, b_, c_ in zip(g["dates"], g["all"], g["north"], g["arctic"]): past[x] = [a_, b_, c_]
+        g["long"] = [[x, *past[x]] for x in sorted(past)[-400:]]
+    return {"past": {x: past[x] for x in sorted(past)[-400:]}, "report": said, "when": when, "to": str(b.date()), "all": int(len(f)), "north": int((f.latitude > 50).sum()), "arctic": int((f.latitude > 66.56).sum())}
 
 
 def drought(old):
@@ -267,7 +289,7 @@ def main():
             data[key] = fn()
         except Exception as e:
             print(f"::warning::{key}: {e}")
-    do("rivers", rivers); do("burnt", burnt); do("fires", lambda: fires(data.get("burnt"))); do("drought", lambda: drought(data.get("drought")))
+    do("rivers", rivers); do("burnt", burnt); do("fires", lambda: fires(data.get("burnt"), data.get("fires", {}).get("past"))); do("drought", lambda: drought(data.get("drought")))
     minute = NOW.hour * 60 + NOW.minute
     if 240 <= minute <= 400 and data.get("warnings", {}).get("asked") != str(TODAY):          # the hours that GDACS asks for
         do("warnings", warnings)
