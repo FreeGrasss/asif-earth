@@ -165,7 +165,7 @@ def report(f, burnt):
     s = q.sort_values("frp").iloc[-1]; where = the(s.country) if s.country else "no country on our map"
     parts.append(["The strongest", f"The strongest single hot spot gave {num(s.frp)} megawatt of heat, in {where}, near {abs(s.latitude):.1f}° {'N' if s.latitude >= 0 else 'S'}, {abs(s.longitude):.1f}° {'E' if s.longitude >= 0 else 'W'}." + (f" All fires together gave most heat in {the(power.index[0])}." if len(power) else "")])
     a, b = int((q.latitude > 66.56).sum()), int((q.latitude > 50).sum()); a7 = int((f.latitude > 66.56).sum())
-    parts.append(["The north", (f"North of 50° N there were {num(b)} hot spots, {num(a)} of them inside the Arctic Circle." if b else "No hot spots at all north of 50° N.") + (f" In the whole week {num(a7)} inside the Arctic Circle." if a7 else " In the whole week none inside the Arctic Circle.") + (" It is winter there: the big fires of the north come from May to September." if d.month in (11, 12, 1, 2, 3) else "")])
+    parts.append(["The north", ((f"North of 50° N there {'was 1 hot spot' if b == 1 else f'were {num(b)} hot spots'}, " + (f"{num(a)} of them inside the Arctic Circle." if a and b > 1 else "inside the Arctic Circle." if a else "none of them inside the Arctic Circle." if b > 1 else "not inside the Arctic Circle.")) if b else "No hot spots at all north of 50° N.") + (f" In the whole week {num(a7)} inside the Arctic Circle." if a7 else " In the whole week none inside the Arctic Circle.") + (" It is winter there: the big fires of the north come from May to September." if d.month in (11, 12, 1, 2, 3) else "")])
     if burnt:
         y, k = burnt["year"], burnt["week"]; line = []
         for p in ("World", "Russia", "Canada"):
