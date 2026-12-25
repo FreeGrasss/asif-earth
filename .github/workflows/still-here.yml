@@ -1,0 +1,24 @@
+name: I am still here
+# GitHub switches off timed jobs in a public repository after 60 days without activity. So twice a month this writes the date in a small file,
+# and switches every timed job on again (that also starts the 60 days anew). Nothing on the website changes.
+on:
+  schedule: [{ cron: "23 4 1,15 * *" }]
+  workflow_dispatch:
+permissions: { contents: write, actions: write }
+jobs:
+  here:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the date
+        run: |
+          git config user.name "asif-charts-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          date -u "+Still here on %Y-%m-%d %H:%M UTC" > .github/still-here.txt
+          git add .github/still-here.txt; git commit -qm "Still here"
+          for i in 1 2 3 4 5; do git push -q && exit 0; sleep 7; git pull -q --rebase; done; exit 1
+      - name: Every timed job on
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for f in $(grep -l "schedule:" .github/workflows/*.yml); do gh workflow enable "$(basename "$f")" -R "$GITHUB_REPOSITORY" && echo "on: $f" || echo "::warning::could not switch on $f"; done
