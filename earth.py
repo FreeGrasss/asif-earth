@@ -188,7 +188,7 @@ def report(f, burnt):
                        "xy": [z for a_, b_, d_ in zip(m_.longitude, m_.latitude, m_.acq_date) for z in (round(float(a_), 2), round(float(b_), 2), days.index(d_))], "line": [[round(u, 1) for p_ in ring for u in p_] for ring in rings.get(c, [])], "weeks": weeks_of(OWID["d"], other.get(c, c), OWID["year"], OWID["week"]) if OWID else None})
     draw = {"dates": whole, "all": [int((per.acq_date == x).sum()) for x in whole], "north": [int(((per.acq_date == x) & (per.latitude > 50)).sum()) for x in whole], "arctic": [int(((per.acq_date == x) & (per.latitude > 66.56)).sum()) for x in whole], "top": [[the(c), int(v), round(float(last.get(c, 0)))] for c, v in q[q.country != ""].country.value_counts().head(8).items()], "places": places, "every": days}
     title = f"Fire report, {d.day} {d:%B %Y}"
-    text = f"[b]{title}[/b]\n\n" + "\n\n".join(f"[b]{h}[/b]\n{x}" for h, x in parts) + "\n\n[i]Hot spots: NASA FIRMS (MODIS). One large fire gives many hot spots, clouds hide some. Burnt area: GWIS.[/i]\n[url=https://freegrasss.github.io/asif-charts-demo/drought.html#fires]Maps and tables on ASIF Charts[/url]"
+    text = f"[b]{title}[/b]\n\n" + "\n\n".join(f"[b]{h}[/b]\n{x}" for h, x in parts) + "\n\n[i]Hot spots: NASA FIRMS (MODIS). One large fire gives many hot spots, clouds hide some. Burnt area: GWIS.[/i]\n[url=https://asif-charts.github.io/drought.html#fires]Maps and tables on ASIF Charts[/url]"
     print("[report]", text)
     return {"day": day, "title": title, "parts": parts, "text": text, "draw": draw, "week": [[the(c), int(v)] for c, v in f[f.country != ""].country.value_counts().head(12).items()]}
 
