@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["earth.py", "land.json", "countries.json", ".github/workflows/earth.yml"]
+    paths: ["earth.py", "radar.py", "land.json", "countries.json", ".github/workflows/earth.yml"]
 permissions:
   contents: read
   pages: write
@@ -17,16 +17,17 @@ concurrency: { group: pages, cancel-in-progress: false }
 jobs:
   maps:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q numpy pandas matplotlib pillow
+      - run: pip install -q numpy pandas matplotlib pillow scipy pyproj rasterio opencv-python-headless
       - uses: actions/cache/restore@v4
         with: { path: site, key: "earth-${{ github.run_id }}-${{ github.run_attempt }}", restore-keys: "earth-" }
       - run: mkdir -p site && cd site && timeout 20m python ../earth.py
+      - run: cd site && RADAR=${{ github.event_name == 'schedule' && '12' || '25' }} timeout 32m python ../radar.py || true      # the radar pictures of Sentinel-1, for radar.html; about 300 MB when the past year is in
       - uses: actions/cache/save@v4
         with: { path: site, key: "earth-${{ github.run_id }}-${{ github.run_attempt }}" }
       - run: test -s site/earth.json && du -sm site
