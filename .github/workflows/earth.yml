@@ -30,7 +30,9 @@ jobs:
       - run: cd site && RADAR=${{ github.event_name == 'schedule' && '12' || '25' }} timeout 32m python ../radar.py || true      # the radar pictures of Sentinel-1, for radar.html; about 300 MB when the past year is in
       - uses: actions/cache/save@v4
         with: { path: site, key: "earth-${{ github.run_id }}-${{ github.run_attempt }}" }
-      - run: test -s site/earth.json && du -sm site
+      - name: The sharp Earth for the globe (land/tiles.py, made by hand by land.yml)
+        run: mkdir -p site/land && curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 https://github.com/${{ github.repository }}/releases/download/land/land.tar | tar x -C site/land && test -s site/land/fine.json
+      - run: test -s site/earth.json && du -sm site site/land
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site, name: "github-pages-${{ github.run_attempt }}" }
