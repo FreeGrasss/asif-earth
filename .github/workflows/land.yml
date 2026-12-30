@@ -1,9 +1,10 @@
 name: The sharp Earth (by hand)
-# The land of the globe down to 460 metres a dot (land/tiles.py). Eight machines make an eighth of the Earth each; the result stands in the release "land". Only again when the look changes: raise V in earth.yml then.
-on: { workflow_dispatch: {} }
+# The land of the globe down to 460 metres a dot (land/tiles.py). Eight machines make an eighth of the Earth each; the result stands in the release "land". Only again when the look changes: raise V9 in test/fine.js of asif-globe then, or browsers keep the old squares. After it, start "Drought, fire and floods" once.
+on: { workflow_dispatch: { inputs: { join: { description: "only make the coarse squares and the list anew, from what the release holds", type: boolean, default: false } } } }
 permissions: { contents: write }
 jobs:
   piece:
+    if: ${{ !inputs.join }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy: { fail-fast: false, matrix: { p: [0, 1, 2, 3, 4, 5, 6, 7] } }
@@ -17,11 +18,15 @@ jobs:
         with: { name: "land-${{ matrix.p }}", path: out, retention-days: 5, compression-level: 0 }
   join:
     needs: piece
+    if: ${{ !cancelled() && (inputs.join || needs.piece.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - if: ${{ !inputs.join }}
+        uses: actions/download-artifact@v4
         with: { pattern: "land-*", path: out, merge-multiple: true }
-      - run: pip install -q numpy pillow scipy && python land/tiles.py join out && cat out/fine.json | head -c 400
+      - if: ${{ inputs.join }}
+        run: mkdir -p out && curl -fsSL --retry 5 https://github.com/${{ github.repository }}/releases/download/land/land.tar | tar x -C out
+      - run: pip install -q numpy pillow scipy rasterio && python land/tiles.py join out && cat out/fine.json | head -c 400
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: tar cf land.tar -C out . && ls -la land.tar && (gh release view land >/dev/null 2>&1 || gh release create land --title "The sharp Earth" --notes "Squares of land and sea for the globe, made by land/tiles.py. NASA Blue Marble Next Generation (August 2004) and NOAA ETOPO 2022.") && gh release upload land land.tar --clobber
