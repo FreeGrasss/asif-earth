@@ -17,7 +17,8 @@ STAC = "https://planetarycomputer.microsoft.com/api/"; OUT = Path("radar"); N, S
 BUDGET = float(os.environ.get("RADAR", "14")) * 60; START = time.time()
 #        key: name, longitude, latitude of the middle, projection, km across. In the Arctic Greenland is at the bottom of the map, as everywhere on the site
 PLACES = {"thwaites": ("Thwaites and Pine Island", -104.5, -74.75, 3031, 240), "fram": ("Fram Strait", -5, 79.3, 3413, 320), "nares": ("Nares Strait", -67, 80.3, 3413, 260),
-          "petermann": ("Petermann Glacier", -61, 80.9, 3413, 180), "north": ("North of Greenland", -35, 84, 3413, 320)}
+          "petermann": ("Petermann Glacier", -61, 80.9, 3413, 180), "north": ("North of Greenland", -35, 84, 3413, 320),
+          "shackleton": ("Shackleton Ice Shelf", 99.7, -65.75, 3031, 200)}      # since 31 December 2026, when iceberg C-41 broke off the tongue of Scott Glacier: north is to the right here
 ONLY = [a for a in sys.argv[1:] if a in PLACES] or list(PLACES)
 
 def ask(url, data=None, raw=False):
